@@ -11,6 +11,10 @@ local TypeDeferred = Deferred:create() --[[@as Type]]
 
 local ExpressionDeferred = Deferred:create() --[[@as Expression]]
 
+--- @class WithType: class, Ast
+--- @field type Type
+--- Used inside functions for pseudo-oop semantics.
+--- Equivalent to `with argument { ... }` in Cea.
 local WithType = Ast:extend("WithType")
 
 WithType.schema = {
@@ -19,6 +23,9 @@ WithType.schema = {
     TypeDeferred
 }
 
+--- @class Parameter: class, Ast
+--- @field name string
+--- @field type Type
 local Parameter = Ast:extend("Parameter")
 
 Parameter.schema = {
@@ -28,6 +35,11 @@ Parameter.schema = {
     cmb.after(":", TypeDeferred),
 }
 
+--- @class Variable: class, Ast
+--- @field name string
+--- @field type Type
+--- @field value Expression
+--- Represents a variable declaration.
 local Variable = Ast:extend("Variable")
 
 Variable.schema = {
@@ -40,6 +52,11 @@ Variable.schema = {
     cmb.ifAfter("=", ExpressionDeferred),
 }
 
+--- @class Const: class, Ast
+--- @field name string
+--- @field type Type
+--- @field value Expression
+--- Represents a constant declaration.
 local Const = Ast:extend("Const")
 
 Const.schema = {
@@ -52,21 +69,39 @@ Const.schema = {
     cmb.after("=", ExpressionDeferred),
 }
 
+--- @class Assignment: class, Ast
+--- @field name Expression
+--- @field operator Token the kind of assignment this is, either plain "=" or operator-assignment ("+=", "-=", etc.)
+--- @field value Expression
+--- Represents an assignment expression.
+--- TODO: optimize parsing by reusing the left expression when parsing this fails.
 local Assignment = Ast:extend("Assignment")
 
 local function isAssignable(expr)
     -- Assignable expressions: identifier, dereference, index, member
-    return expr.name == "identifier" or
-        expr.name == "PrefixExpression" and expr.operator == "*" or
-        expr.name == "index" or
-        expr.name == "member"
+    return expr.__name == "identifier" or
+        expr.__name == "PrefixExpression" and expr.operator == "*" or
+        expr.__name == "index" or
+        expr.__name == "member"
 end
 
 Assignment.schema = {
     "name",
     cmb.verify(ExpressionDeferred, isAssignable),
+    "operator",
+    cmb.eitherToken {
+        "=",
+        "+=",
+        "-=",
+        "*=",
+        "/=",
+        "%=",
+        "&=",
+        "|=",
+        "^=",
+    },
     "value",
-    cmb.after("=", ExpressionDeferred),
+    ExpressionDeferred,
 }
 
 local FunctionStatement = cmb.either {
@@ -76,6 +111,11 @@ local FunctionStatement = cmb.either {
     Assignment,
 }
 
+--- @class Function: class, Ast
+--- @field name string
+--- @field params (WithType | Parameter)[]
+--- @field returnType Type
+--- @field body Statement
 local Function = Ast:extend("Function")
 
 Function.schema = {
@@ -87,19 +127,79 @@ Function.schema = {
         WithType,
         Parameter,
     }),
-    "block"
+    "returnType",
+    cmb.ifAfter(":", TypeDeferred),
+    "body",
     block(FunctionStatement),
 }
 
+--- @class StructField: class, Ast
+--- @field name string
+--- @field type Type
+local StructField = Ast:extend("StructField")
 
+StructField.schema = {
+    "name",
+    cmb.identifier,
+    "type",
+    cmb.after(":", TypeDeferred),
+}
+
+--- @class Struct: class, Ast
+--- @field fields StructField[]
+--- Represents a struct definition.
 local Struct = Ast:extend("Struct")
 
+Struct.schema = {
+    starter = "struct",
+    "name",
+    cmb.identifier,
+    "fields",
+    block(StructField)
+}
+
+--- @class EnumField: class, Ast
+--- @field name string
+--- @field value number
+local EnumField = Ast:extend("EnumField")
+
+EnumField.schema = {
+    "name",
+    cmb.identifier,
+    "value",
+    cmb.ifAfter("=", cmb.number),
+}
+
+--- @class Enum: class, Ast
+--- @field fields EnumField[]
+--- Represents an enum definition.
 local Enum = Ast:extend("Enum")
 
+Enum.schema = {
+    starter = "enum",
+    "name",
+    cmb.identifier,
+    "fields",
+    block(EnumField)
+}
+
+--- @class Union: class, Ast
+--- @field fields StructField[]
+--- Represents a union definition.
 local Union = Ast:extend("Union")
 
-local TypeDefinition = Ast:extend("TypeDefinition")
+Union.schema = {
+    starter = "union",
+    "name",
+    cmb.identifier,
+    "fields",
+    block(StructField)
+}
 
+
+--- @class TypeValue: class, Ast
+--- @field name string
+--- @field value Type
 local TypeValue = Ast:extend("TypeValue")
 
 TypeValue.schema = {
@@ -108,6 +208,10 @@ TypeValue.schema = {
     "value",
     cmb.after("=", TypeDeferred)
 }
+
+--- @class TypeDefinition: class, Ast
+--- @field value TypeValue | Struct | Enum | Union
+local TypeDefinition = Ast:extend("TypeDefinition")
 
 TypeDefinition.schema = {
     starter = "type",
@@ -122,6 +226,8 @@ TypeDefinition.schema = {
 
 -- Types
 
+--- @class UnsignedType: class, Ast
+--- @field type Type
 local UnsignedType = Ast:extend("UnsignedType")
 
 UnsignedType.schema = {
@@ -130,6 +236,8 @@ UnsignedType.schema = {
     TypeDeferred,
 }
 
+--- @class SignedType: class, Ast
+--- @field type Type
 local SignedType = Ast:extend("SignedType")
 
 SignedType.schema = {
@@ -138,6 +246,8 @@ SignedType.schema = {
     TypeDeferred,
 }
 
+--- @class StructType: class, Ast
+--- @field name string
 local StructType = Ast:extend("StructType")
 
 StructType.schema = {
@@ -146,6 +256,8 @@ StructType.schema = {
     cmb.identifier,
 }
 
+--- @class EnumType: class, Ast
+--- @field name string
 local EnumType = Ast:extend("EnumType")
 
 EnumType.schema = {
@@ -154,6 +266,8 @@ EnumType.schema = {
     cmb.identifier,
 }
 
+--- @class UnionType: class, Ast
+--- @field name string
 local UnionType = Ast:extend("UnionType")
 
 UnionType.schema = {
@@ -170,6 +284,18 @@ local Type = cmb.either {
     EnumType,
     UnionType,
     cmb.identifier
+} --[[@as Type]]
+
+--- @class Field: Ast
+--- @field name string
+--- @field value Expression
+local Field = Ast:extend("Field")
+
+Field.schema = {
+    "name",
+    cmb.identifier,
+    "value",
+    cmb.after("=", ExpressionDeferred),
 }
 
 local PrimaryExpression = cmb.either {
@@ -177,25 +303,107 @@ local PrimaryExpression = cmb.either {
     cmb.string,
     cmb.number,
     cmb.surrounded("(", ExpressionDeferred, ")"),
-    cmb.after("{", cmb.commaSeparated(ExpressionDeferred, "]")), -- list
+    cmb.after("[", cmb.commaSeparated(ExpressionDeferred, "]")), -- list
     cmb.after("{", cmb.commaSeparated(Field, "}", true)),        -- struct literal
 }
 
+--- @class AsType: class, Ast
+--- @field expression Expression
+--- @field type Type
+--- Represents casting a value to a different type.
+local AsType = Ast:extend("AsType")
+
+AsType.schema = {
+    starter = "as",
+    "type",
+    Type,
+}
+
+--- @class FunctionCall: class, Ast
+--- @field expression Expression
+--- @field args Expression[]
+local FunctionCall = Ast:extend("FunctionCall")
+
+FunctionCall.schema = {
+    starter = "(",
+    "args",
+    cmb.parenthesizedList(ExpressionDeferred),
+}
+
+--- @class Index: class, Ast
+--- @field expression Expression
+--- @field index Expression
+local Index = Ast:extend("Index")
+
+Index.schema = {
+    starter = "[",
+    "index",
+    cmb.before(ExpressionDeferred, "]"),
+}
+
+--- @class Member: class, Ast
+--- @field expression Expression
+--- @field member string
+local Member = Ast:extend("Member")
+
+Member.schema = {
+    starter = ".",
+    "member",
+    cmb.identifier
+}
+
+--- @class Member: class, Ast
+--- @field expression Expression
+--- @field member string
+local DerefMember = Ast:extend("DerefMember")
+
+DerefMember.schema = {
+    starter = "->",
+    "member",
+    cmb.identifier
+}
+
+--- @class Ternary: class, Ast
+--- @field expression Expression the condition
+--- @field thenExpression Expression
+--- @field elseExpression Expression
+--- Represents a ternary expression (condition ? thenExpression : elseExpression).
+local Ternary = Ast:extend("Ternary")
+
+function Ternary:new(thenExpression, elseExpression)
+    self.thenExpression = thenExpression
+    self.elseExpression = elseExpression
+end
+
+-- This definitely needs to be tested.
+function Ternary:parse(parser, minBindingPower)
+    parser:consume("?")
+    local thenExpression = ExpressionDeferred:parse(parser)
+    parser:consume(":")
+    local elseExpression = ExpressionDeferred:parsePrecedence(parser, minBindingPower)
+    return Ternary:new(thenExpression, elseExpression)
+end
+
+-- TODO: check C operators and their precedences
 local Expression = expression {
     literal = PrimaryExpression,
-    { { 'or' },                             "binary",      "left" },
-    { { 'and' },                            "binary",      "left" },
-    { { '==', '~=', '<', '<=', '>', '>=' }, "binary",      "left" },
-    { { '|' },                              "binary",      "left" },
-    { { '&' },                              "binary",      "left" },
-    { { '<<', '>>' },                       "binary",      "left" },
-    { { '..' },                             "binary",      "right" },
-    { { '+', '-' },                         "binary",      "left" },
-    { { '*', '/', '%' },                    "binary",      "left" },
-    { { '-', '#' },                         "prefix",      "left" },
-    { { '^' },                              "binary",      "right" },
-    { ['('] = FunctionCall,                 ['['] = Index, ['.'] = Member },
+    { { 'or' },                 "binary",             "left" },
+    { { 'and' },                "binary",             "left" },
+    { { '|' },                  "binary",             "left" },
+    { { '&' },                  "binary",             "left" },
+    { { '==', '!=' },           "binary",             "left" },
+    { { '<', '<=', '>', '>=' }, "binary",             "left" },
+    { { '^' },                  "binary",             "left" },
+    { { '<<', '>>' },           "binary",             "left" },
+    { { '+', '-' },             "binary",             "left" },
+    { { '*', '/', '%' },        "binary",             "left" },
+    { { '+', '-', 'not', '~' }, "prefix",             "right" },
+    { { '++', '--' },           "prefix",             "left" },
+    { { '++', '--' },           "postfix",            "left" },
+    { as = AsType,              ['('] = FunctionCall, ['['] = Index, ['.'] = Member, ['->'] = DerefMember, },
 }
+
+ExpressionDeferred:define(Expression)
 
 local PreprocessorSequence = cmb.either {
     Define,
