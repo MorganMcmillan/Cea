@@ -400,6 +400,7 @@ local Expression = expression {
     { { '+', '-', 'not', '~', "*", "&" }, "prefix",             "right" },
     { { '++', '--' },                     "prefix",             "left" },
     { { '++', '--' },                     "postfix",            "left" },
+    { { ':>', ':>>' },                    "binary",             "left" },
     { as = AsType,                        ['('] = FunctionCall, ['['] = Index, ['.'] = Member, ['->'] = DerefMember, },
 }
 
