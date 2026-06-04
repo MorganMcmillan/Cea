@@ -104,18 +104,165 @@ Assignment.schema = {
     ExpressionDeferred,
 }
 
+local StatementDeferred = Deferred:create() --[[@as Statement]]
+
+--- @class Do: class, Ast
+--- @field body Statement
+local Do = Ast:extend("Do")
+
+Do.schema = {
+    starter = "do",
+    "body",
+    block(StatementDeferred),
+}
+
+--- @class ElseIf: class, Ast
+--- @field condition Expression
+--- @field body Statement
+local ElseIf = Ast:extend("ElseIf")
+
+ElseIf.schema = {
+    starter = "elseif",
+    "condition",
+    ExpressionDeferred,
+    "body",
+    block(StatementDeferred),
+}
+
+--- @class If: class, Ast
+--- @field condition Expression
+--- @field thenBody Statement
+--- @field elseIfs ElseIf[]
+--- @field elseBody Statement
+local If = Ast:extend("If")
+
+If.schema = {
+    starter = "if",
+    "condition",
+    ExpressionDeferred,
+    "thenBody",
+    block(StatementDeferred),
+    "elseIfs",
+    cmb.optional(cmb.repeatedly(ElseIf)),
+    "elseBody",
+    cmb.ifAfter("else", block(StatementDeferred)),
+}
+
+--- Check if this if statement can be used as an expression, meaning it has an else body.
+--- @return boolean
+function If:isValidExpression()
+    return not not self.elseBody
+end
+
+--- @class RepeatUntil: class, Ast
+--- @field body Statement
+--- @field condition Expression
+local RepeatUntil = Ast:extend("RepeatUntil")
+
+RepeatUntil.schema = {
+    starter = "repeat",
+    "body",
+    block(StatementDeferred),
+    "until",
+    ExpressionDeferred,
+}
+
+--- @class While: class, Ast
+--- @field body Statement
+--- @field condition Expression
+local While = Ast:extend("While")
+
+While.schema = {
+    starter = "while",
+    "condition",
+    ExpressionDeferred,
+    "body",
+    block(StatementDeferred),
+}
+
+--- @class ForNumeric: class, Ast
+--- @field body Statement
+--- @field condition Expression
+local ForNumeric = Ast:extend("ForNumeric")
+
+ForNumeric.schema = {
+    starter = "for",
+    "variable",
+    cmb.identifier,
+    "type",
+    cmb.after(":", TypeDeferred),
+    "start",
+    cmb.after("=", ExpressionDeferred),
+    "step",
+    cmb.after(",", ExpressionDeferred),
+    "end",
+    cmb.ifAfter(",", ExpressionDeferred),
+    "body",
+    block(StatementDeferred),
+}
+
+--- @class ForIn: class, Ast
+--- @field variables Parameter[]
+--- @field in Expression[]
+--- @field body Statement[]
+local ForIn = Ast:extend("ForIn")
+
+ForIn.schema = {
+    starter = "for",
+    "variables",
+    cmb.commaSeparated(Parameter),
+    "in",
+    cmb.after("=", cmb.commaSeparated(ExpressionDeferred)),
+    "body",
+    block(StatementDeferred),
+}
+
+--- @class Loop: class, Ast
+--- @field body Statement[]
+local Loop = Ast:extend("Loop")
+
+Loop.schema = {
+    starter = "loop",
+    "body",
+    block(StatementDeferred),
+}
+
+--- @class With: class, Ast
+--- @field value Expression
+--- @field body Statement[]
+local With = Ast:extend("With")
+
+With.schema = {
+    starter = "with",
+    "value",
+    ExpressionDeferred,
+    "body",
+    block(StatementDeferred),
+}
+
+
+--- @alias FunctionStatement Expression | Variable | Const | Assignment | Do | RepeatUntil | While | ForNumeric | ForIn | Loop | With
 local FunctionStatement = cmb.either {
     ExpressionDeferred,
     Variable,
     Const,
     Assignment,
+    Do,
+    RepeatUntil,
+    While,
+    ForNumeric,
+    ForIn,
+    Loop,
+    With
 }
+
+StatementDeferred:define(FunctionStatement)
 
 --- @class Function: class, Ast
 --- @field name string
 --- @field params (WithType | Parameter)[]
 --- @field returnType Type
---- @field body Statement
+--- @field body Statement[]
 local Function = Ast:extend("Function")
 
 Function.schema = {
@@ -305,6 +452,7 @@ local PrimaryExpression = cmb.either {
     cmb.surrounded("(", ExpressionDeferred, ")"),
     cmb.after("[", cmb.commaSeparated(ExpressionDeferred, "]")), -- list
     cmb.after("{", cmb.commaSeparated(Field, "}", true)),        -- struct literal
+    If,
 }
 
 --- @class AsType: class, Ast
