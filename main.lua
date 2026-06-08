@@ -89,8 +89,8 @@ local tokens = {
     ".",
     ",",
     "->",
-    ["'"] = charCombinators.singleChar("'"),
+    ["'"] = charCombinators.singleCharString("'"),
     ["\""] = charCombinators.string("\""),
 }
 
-pprint(LuaAst.parse(readFile("test.cea"), tokens, ast))
+pprint(LuaAst.parse(assert(readFile("test.cea")), tokens, ast.TopLevel))
