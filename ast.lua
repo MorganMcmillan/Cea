@@ -1270,11 +1270,14 @@ function DerefMember:toC(writer, scope)
 end
 
 function DerefMember:getType(scope)
-    local expressionType = self.expression:getType(scope)
-    assert(expressionType.__name == "PointerType", "DerefMember expression must be a pointer to a struct.")
-    expressionType = expressionType.type
-    assert(expressionType.__name == "Struct", "DerefMember expression must be a pointer to a struct.")
-    return expressionType:getFieldType(self.member)
+    local pointerType = self.expression:getType(scope) --[[@as PointerType]]
+    assert(pointerType.__name == "PointerType", "DerefMember expression must be a pointer to a struct.")
+    -- TODO: I just realized that pointerType's type is either gonna be "struct id", "id", or something else.
+    -- I'll have to record every struct, enum, and union type
+    -- Maybe this is just too much
+    local structType = pointerType.type --[[@as Struct]]
+    assert(structType.__name == "Struct", "DerefMember expression must be a pointer to a struct.")
+    return structType:getFieldType(self.member)
 end
 
 -- TODO: check C operators and their precedences
