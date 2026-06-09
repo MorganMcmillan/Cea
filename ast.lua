@@ -11,7 +11,7 @@ local TypeDeferred = Deferred:create() --[[@as Type]]
 
 local ExpressionDeferred = Deferred:create() --[[@as Expression]]
 
---- @class WithType: class, Ast
+--- @class WithType: class, Ast, ToC
 --- @field type Type
 --- Used inside functions for pseudo-oop semantics.
 --- Equivalent to `with argument { ... }` in Cea.
@@ -25,6 +25,10 @@ WithType.schema = {
     TypeDeferred
 }
 
+local function generateWithVar(scope)
+    return "__with_" .. scope
+end
+
 function WithType:toC(writer, scope)
     writer:push{
         self.type,
@@ -33,7 +37,7 @@ function WithType:toC(writer, scope)
     }
 end
 
---- @class Parameter: class, Ast
+--- @class Parameter: class, Ast, ToC
 --- @field name string
 --- @field type Type
 local Parameter = Ast:extend("Parameter")
@@ -53,7 +57,7 @@ function Parameter:toC(writer)
     }
 end
 
---- @class Variable: class, Ast
+--- @class Variable: class, Ast, ToC
 --- @field name string
 --- @field type Type
 --- @field value Expression
@@ -84,7 +88,7 @@ function Variable:toC(writer)
     writer:newline()
 end
 
---- @class Const: class, Ast
+--- @class Const: class, Ast, ToC
 --- @field name string
 --- @field type Type
 --- @field value Expression
@@ -118,7 +122,7 @@ function Const:toC(writer)
     writer:newline()
 end
 
---- @class Assignment: class, Ast
+--- @class Assignment: class, Ast, ToC
 --- @field name Expression
 --- @field operator Token the kind of assignment this is, either plain "=" or operator-assignment ("+=", "-=", etc.)
 --- @field value Expression
@@ -167,7 +171,7 @@ end
 
 local StatementDeferred = Deferred:create() --[[@as Statement]]
 
---- @class Do: class, Ast
+--- @class Do: class, Ast, ToC
 --- @field body FunctionStatement[]
 local Do = Ast:extend("Do")
 
@@ -197,7 +201,7 @@ function Do:toC(writer)
     writer:newline()
 end
 
---- @class ElseIf: class, Ast
+--- @class ElseIf: class, Ast, ToC
 --- @field condition Expression
 --- @field body Statement
 local ElseIf = Ast:extend("ElseIf")
@@ -221,7 +225,7 @@ function ElseIf:toC(writer)
     writer:push{ "}" }
 end
 
---- @class Ternary: class, Ast
+--- @class Ternary: class, Ast, ToC
 --- @field expression Expression the condition
 --- @field thenExpression Expression
 --- @field elseExpression Expression
@@ -242,7 +246,7 @@ function Ternary:parse(parser, minBindingPower)
     return Ternary:new(thenExpression, elseExpression)
 end
 
---- @class If: class, Ast
+--- @class If: class, Ast, ToC
 --- @field condition Expression
 --- @field thenBody Statement
 --- @field elseIfs ElseIf[]
@@ -292,7 +296,7 @@ function If:toC(writer)
     }
     arrayToC(writer, self.thenBody)
     writer:push({ "}" })
-    
+
     arrayToC(writer, self.elseIfs)
 
     if self.elseBody then
@@ -303,7 +307,7 @@ function If:toC(writer)
     writer:newline()
 end
 
---- @class RepeatUntil: class, Ast
+--- @class RepeatUntil: class, Ast, ToC
 --- @field body Statement
 --- @field condition Expression
 local RepeatUntil = Ast:extend("RepeatUntil")
@@ -329,7 +333,7 @@ function RepeatUntil:toC(writer)
 end
 
 
---- @class While: class, Ast
+--- @class While: class, Ast, ToC
 --- @field body Statement
 --- @field condition Expression
 local While = Ast:extend("While")
@@ -356,7 +360,7 @@ end
 
 -- TODO: fix `either` to correctly parse options with the same starter
 
---- @class ForNumeric: class, Ast
+--- @class ForNumeric: class, Ast, ToC
 --- @field body Statement
 --- @field condition Expression
 local ForNumeric = Ast:extend("ForNumeric")
@@ -410,7 +414,7 @@ function ForNumeric:toC(writer)
     writer:newline()
 end
 
---- @class ForIn: class, Ast
+--- @class ForIn: class, Ast, ToC
 --- @field variables Parameter[]
 --- @field inExpressions Expression[]
 --- @field body Statement[]
@@ -438,14 +442,14 @@ function ForIn:toC(writer)
         loopVariable.name,
         "++) {"
     }
-    
+
     -- For loop variables are assinged inside the body
     writer:newlineIndent()
     for i = 2, #self.variables do
         local variable, inExpression = self.variables[i], self.inExpressions[i]
         assert(variable, "Expected there to be as many variables as expressions.")
         assert(inExpression, "Expected there to be as many expressions as variables.")
-        
+
         writer:push{
             variable,
             " = ",
@@ -463,7 +467,7 @@ function ForIn:toC(writer)
     writer:newline()
 end
 
---- @class Loop: class, Ast
+--- @class Loop: class, Ast, ToC
 --- @field body Statement[]
 local Loop = Ast:extend("Loop")
 
@@ -481,7 +485,7 @@ function Loop:toC(writer)
     writer:newline()
 end
 
---- @class With: class, Ast
+--- @class With: class, Ast, ToC
 --- @field value Expression
 --- @field body Statement[]
 local With = Ast:extend("With")
@@ -532,7 +536,7 @@ local FunctionStatement = cmb.either {
 
 StatementDeferred:define(FunctionStatement)
 
---- @class Function: class, Ast
+--- @class Function: class, Ast, ToC
 --- @field name string
 --- @field params (WithType | Parameter)[]
 --- @field returnType Type
@@ -569,7 +573,7 @@ function Function:toC(writer)
     writer:newline()
 end
 
---- @class StructField: class, Ast
+--- @class StructField: class, Ast, ToC
 --- @field name string
 --- @field type Type
 local StructField = Ast:extend("StructField")
@@ -591,7 +595,7 @@ function StructField:toC(writer)
     writer:newline()
 end
 
---- @class Struct: class, Ast
+--- @class Struct: class, Ast, ToC
 --- @field fields StructField[]
 --- Represents a struct definition.
 local Struct = Ast:extend("Struct")
@@ -616,7 +620,7 @@ function Struct:toC(writer)
     writer:newline()
 end
 
---- @class EnumField: class, Ast
+--- @class EnumField: class, Ast, ToC
 --- @field name string
 --- @field value number
 local EnumField = Ast:extend("EnumField")
@@ -628,7 +632,17 @@ EnumField.schema = {
     cmb.ifAfter("=", cmb.number),
 }
 
---- @class Enum: class, Ast
+function EnumField:toC(writer)
+    writer:push{ self.name }
+    if self.value then
+        writer:push {
+            " = ",
+            self.value
+        }
+    end
+end
+
+--- @class Enum: class, Ast, ToC
 --- @field fields EnumField[]
 --- Represents an enum definition.
 local Enum = Ast:extend("Enum")
@@ -642,7 +656,30 @@ Enum.schema = {
     block(EnumField)
 }
 
---- @class Union: class, Ast
+function Enum:toC(writer)
+    writer:push {
+        "enum ",
+        self.name,
+        " {"
+    }
+
+    writer:newlineIndent()
+    local fields = self.fields
+    for i = 1, #fields do
+        local field = fields[i]
+        writer:push{
+            field,
+            ","
+        }
+        writer:newline()
+    end
+    writer:undo() -- remove last comma
+    writer:newlineDendent()
+    writer:push{ "}" }
+    writer:newline()
+end
+
+--- @class Union: class, Ast, ToC
 --- @field fields StructField[]
 --- Represents a union definition.
 local Union = Ast:extend("Union")
@@ -656,8 +693,19 @@ Union.schema = {
     block(StructField)
 }
 
+function Union:toC(writer)
+    writer:push{
+        "union ",
+        self.name,
+        " {"
+    }
 
---- @class TypeValue: class, Ast
+    arrayToC(writer, self.fields)
+    writer:push{ "}" }
+    writer:newline()
+end
+
+--- @class TypeValue: class, Ast, ToC
 --- @field name string
 --- @field value Type
 local TypeValue = Ast:extend("TypeValue")
@@ -669,7 +717,7 @@ TypeValue.schema = {
     cmb.after("=", TypeDeferred)
 }
 
---- @class TypeDefinition: class, Ast
+--- @class TypeDefinition: class, Ast, ToC
 --- @field value TypeValue | Struct | Enum | Union
 local TypeDefinition = Ast:extend("TypeDefinition")
 
@@ -685,9 +733,63 @@ TypeDefinition.schema = {
     },
 }
 
+function TypeDefinition:toC(writer)
+    writer:push{ "typedef "}
+
+    local typeValue = self.value
+    local typeType = typeValue.__name
+    if typeType == "typeValue" then
+        writer:push{
+            typeValue.value,
+            " ",
+            typeValue.name,
+            ";"
+        }
+    elseif typeType == "Struct" then
+        writer:push{ "struct {" }
+        arrayToC(writer, typeValue.body)
+        writer:push{
+            "} ",
+            typeValue.name,
+            ";"
+        }
+    elseif typeType == "Enum" then
+        writer:push{ "enum {" }
+        writer:newlineIndent()
+
+        local fields = typeValue.fields
+        for i = 1, #fields do
+            local field = fields[i]
+            writer:push{
+                field,
+                ","
+            }
+            writer:newline()
+        end
+
+        writer:newlineDendent()
+        writer:push{
+            "} ",
+            typeValue.name,
+            ";"
+        }
+    elseif typeType == "Union" then
+        writer:push{ "union {" }
+        arrayToC(writer, typeValue.body)
+        writer:push{
+            "} ",
+            typeValue.name,
+            ";"
+        }
+    else
+        error("Expected valid typedef type, got " .. typeType .. ".")
+    end
+    writer:newline()
+end
+
 -- Types
 
---- @class UnsignedType: class, Ast
+--- @class UnsignedType: class, Ast, ToC
 --- @field type Type
 local UnsignedType = Ast:extend("UnsignedType")
 
@@ -698,7 +800,14 @@ UnsignedType.schema = {
     TypeDeferred,
 }
 
---- @class SignedType: class, Ast
+function UnsignedType:toC(writer)
+    writer:push{
+        "unsigned ",
+        self.type
+    }
+end
+
+--- @class SignedType: class, Ast, ToC
 --- @field type Type
 local SignedType = Ast:extend("SignedType")
 
@@ -709,7 +818,14 @@ SignedType.schema = {
     TypeDeferred,
 }
 
---- @class StructType: class, Ast
+function SignedType:toC(writer)
+    writer:push{
+        "signed ",
+        self.type
+    }
+end
+
+--- @class StructType: class, Ast, ToC
 --- @field name string
 local StructType = Ast:extend("StructType")
 
@@ -720,7 +836,14 @@ StructType.schema = {
     cmb.identifier,
 }
 
---- @class EnumType: class, Ast
+function StructType:toC(writer)
+    writer:push{
+        "struct ",
+        self.name
+    }
+end
+
+--- @class EnumType: class, Ast, ToC
 --- @field name string
 local EnumType = Ast:extend("EnumType")
 
@@ -731,7 +854,14 @@ EnumType.schema = {
     cmb.identifier,
 }
 
---- @class UnionType: class, Ast
+function EnumType:toC(writer)
+    writer:push{
+        "enum ",
+        self.name
+    }
+end
+
+--- @class UnionType: class, Ast, ToC
 --- @field name string
 local UnionType = Ast:extend("UnionType")
 
@@ -742,7 +872,14 @@ UnionType.schema = {
     cmb.identifier,
 }
 
---- @class PointerType: class, Ast
+function UnionType:toC(writer)
+    writer:push{
+        "union ",
+        self.name
+    }
+end
+
+--- @class PointerType: class, Ast, ToC
 --- @field type Type
 local PointerType = Ast:extend("PointerType")
 
@@ -752,6 +889,13 @@ PointerType.schema = {
     "type",
     TypeDeferred,
 }
+
+function PointerType:toC(writer)
+    writer:push{
+        self.type,
+        "*"
+    }
+end
 
 --- @alias Type UnsignedType | SignedType | StructType | EnumType | UnionType | PointerType | Identifier
 local Type = cmb.either {
@@ -778,17 +922,91 @@ Field.schema = {
     cmb.after("=", ExpressionDeferred),
 }
 
+function Field:toC(writer)
+    writer:push{
+        ".",
+        self.name,
+        " = ",
+        self.value
+    }
+end
+
+local Parenthesized = Ast:extend("Parenthesized")
+
+Parenthesized.starter = "("
+
+Parenthesized.schema = {
+    "inner",
+    cmb.before(ExpressionDeferred, ")")
+}
+
+function Parenthesized:toC(writer)
+    writer:push{
+        "(",
+        self.inner,
+        ")"
+    }
+end
+
+local List = Ast:extend("List")
+
+List.starter = "["
+
+List.schema = {
+    "values",
+    cmb.commaSeparated(ExpressionDeferred, "]")
+}
+
+function List:toC(writer)
+    writer:push{ "{ " }
+
+    local values = self.values
+    for i = 1, #values do
+        local value = values[i]
+        writer:push{
+            value,
+            ", "
+        }
+    end
+    writer:undo() -- remove last comma
+    writer:push{ " }" }
+end
+
+local StructLiteral = Ast:extend("StructLiteral")
+
+StructLiteral.starter = "{"
+
+StructLiteral.schema = {
+    "fields",
+    cmb.commaSeparated(Field, "}", true)
+}
+
+function StructLiteral:toC(writer)
+    writer:push{ "{ " }
+
+    local fields = self.fields
+    for i = 1, #fields do
+        local field = fields[i]
+        writer:push{
+            field,
+            ", "
+        }
+    end
+    writer:undo() -- remove last comma
+    writer:push{ " }" }
+end
+
 local PrimaryExpression = cmb.either {
     cmb.identifier,
     cmb.string,
     cmb.number,
-    cmb.surrounded("(", ExpressionDeferred, ")"),
-    cmb.after("[", cmb.commaSeparated(ExpressionDeferred, "]")), -- list
-    cmb.after("{", cmb.commaSeparated(Field, "}", true)),        -- struct literal
+    Parenthesized,
+    List,
+    StructLiteral,
     If,
 }
 
---- @class AsType: class, Ast
+--- @class AsType: class, Ast, ToC
 --- @field expression Expression
 --- @field type Type
 --- Represents casting a value to a different type.
@@ -801,7 +1019,17 @@ AsType.schema = {
     Type,
 }
 
---- @class FunctionCall: class, Ast
+function AsType:toC(writer)
+    writer:push{
+        "((",
+        self.type,
+        ") ",
+        self.expression,
+        ")"
+    }
+end
+
+--- @class FunctionCall: class, Ast, ToC
 --- @field expression Expression
 --- @field args Expression[]
 local FunctionCall = Ast:extend("FunctionCall")
@@ -813,7 +1041,30 @@ FunctionCall.schema = {
     cmb.parenthesizedList(ExpressionDeferred),
 }
 
---- @class Index: class, Ast
+function FunctionCall:toC(writer)
+    writer:push{
+        self.expression,
+        "("
+    }
+    writer:commaSeparated(self.args)
+    writer:pushOne(")")
+end
+
+--- Clones this function call.
+--- @return FunctionCall
+function FunctionCall:clone()
+    local args = {}
+    for i, arg in ipairs(self.args) do
+        args[i] = arg
+    end
+
+    return FunctionCall:create{
+        expression = self.expression,
+        args = args,
+    }
+end
+
+--- @class Index: class, Ast, ToC
 --- @field expression Expression
 --- @field index Expression
 local Index = Ast:extend("Index")
@@ -825,7 +1076,16 @@ Index.schema = {
     cmb.before(ExpressionDeferred, "]"),
 }
 
---- @class Member: class, Ast
+function Index:toC(writer)
+    writer:push{
+        self.expression,
+        "[",
+        self.index,
+        "]"
+    }
+end
+
+--- @class Member: class, Ast, ToC
 --- @field expression Expression
 --- @field member string
 local Member = Ast:extend("Member")
@@ -837,7 +1097,15 @@ Member.schema = {
     cmb.identifier
 }
 
---- @class DerefMember: class, Ast
+function Member:toC(writer)
+    writer:push{
+        self.expression,
+        ".",
+        self.member
+    }
+end
+
+--- @class DerefMember: class, Ast, ToC
 --- @field expression Expression
 --- @field member string
 local DerefMember = Ast:extend("DerefMember")
@@ -848,8 +1116,17 @@ DerefMember.schema = {
     "member",
     cmb.identifier
 }
+
+function DerefMember:toC(writer)
+    writer:push{
+        self.expression,
+        "->",
+        self.member
+    }
+end
+
 -- TODO: check C operators and their precedences
-local Expression = expression {
+local Expression, PrefixExpression, BinaryExpression, PostfixExpression = expression {
     literal = PrimaryExpression,
     { { 'or' },                           "binary",             "left" },
     { { 'and' },                          "binary",             "left" },
@@ -869,6 +1146,62 @@ local Expression = expression {
 }
 
 ExpressionDeferred:define(Expression)
+
+--- @class PrefixExpression: class, Ast, ToC
+
+--- @class BinaryExpression: class, Ast, ToC
+
+--- @class PostfixExpression: class, Ast, ToC
+
+function PrefixExpression:toC(writer)
+    local operator = self.operator
+    if operator == "not" then
+        operator = "!"
+    end
+
+    writer:push{
+        operator,
+        self.operand
+    }
+end
+
+function BinaryExpression:toC(writer)
+    local operator = self.operator
+    if operator == ":>" then
+        assert(self.right.__name == "FunctionCall", "Expected right side to be a FunctionCall when using :> operator")
+        -- Push left side into first argument of function call
+        local functionCall = (self.right --[[@as FunctionCall]]):clone()
+        table.insert(functionCall.args, 1, self.left)
+        functionCall:toC(writer)
+        return
+    elseif operator == ":>>" then
+        assert(self.right.__name == "FunctionCall", "Expected right side to be a FunctionCall when using :>> operator")
+        -- Push left side into last argument of function call
+        local functionCall = (self.right --[[@as FunctionCall]]):clone()
+        table.insert(functionCall.args, self.left)
+        functionCall:toC(writer)
+        return
+    elseif operator == "and" then
+        operator = "&&"
+    elseif operator == "or" then
+        operator = "||"
+    end
+
+    writer:push{
+        self.left,
+        " ",
+        operator,
+        " ",
+        self.right,
+    }
+end
+
+function PostfixExpression:toC(writer)
+    writer:push{
+        self.operand,
+        self.operator
+    }
+end
 
 -- TODO: maybe just move preprocessor directives into separate logic that correctly inserts them before converting Ast nodes
 
