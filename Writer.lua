@@ -11,18 +11,18 @@ function Writer:init(indentString)
     self.indentString = indentString or "    " -- 4 spaces
 end
 
---- @param value string | table
+--- @param value string | ToC
 function Writer:pushOne(value)
     if type(value) == "table" then
         value:toC(self)
     else
         local buffer = self.buffer
-        buffer[#buffer + 1] = str
+        buffer[#buffer + 1] = value --[[@as string]]
     end
 end
 
 --- Pushes a string onto the writer.
---- @param values (string | table)[]
+--- @param values (string | ToC)[]
 function Writer:push(values)
     for i = 1, #values do
         self:pushOne(values[i])
@@ -38,8 +38,8 @@ function Writer:commaSeparated(values)
 end
 
 --- Conditionally pushes values.
---- @param cond boolean
---- @param values (string | table)[]
+--- @param cond any
+--- @param values (string | ToC)[]
 function Writer:ifPush(cond, values)
     if cond then
         self:push(values)
