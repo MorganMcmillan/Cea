@@ -11,10 +11,11 @@ function Writer:init(indentString)
     self.indentString = indentString or "    " -- 4 spaces
 end
 
+--- @param scope Scope
 --- @param value string | ToC
-function Writer:pushOne(value)
+function Writer:pushOne(scope, value)
     if type(value) == "table" then
-        value:toC(self)
+        value:toC(self, scope)
     else
         local buffer = self.buffer
         buffer[#buffer + 1] = value --[[@as string]]
@@ -22,17 +23,20 @@ function Writer:pushOne(value)
 end
 
 --- Pushes a string onto the writer.
+--- @param scope Scope
 --- @param values (string | ToC)[]
-function Writer:push(values)
+function Writer:push(scope, values)
     for i = 1, #values do
-        self:pushOne(values[i])
+        self:pushOne(scope, values[i])
     end
 end
 
-function Writer:commaSeparated(values)
+--- @param scope Scope
+--- @param values (string | ToC)[]
+function Writer:commaSeparated(scope, values)
     for i = 1, #values do
-        self:pushOne(values[i])
-        self:pushOne(", ")
+        self:pushOne(scope, values[i])
+        self:pushOne(scope, ", ")
     end
     self:undo()
 end
@@ -40,9 +44,9 @@ end
 --- Conditionally pushes values.
 --- @param cond any
 --- @param values (string | ToC)[]
-function Writer:ifPush(cond, values)
+function Writer:ifPush(scope, cond, values)
     if cond then
-        self:push(values)
+        self:push(scope, values)
     end
 end
 
