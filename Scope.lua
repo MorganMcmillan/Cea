@@ -38,6 +38,8 @@ function Scope:init(options)
     }
 end
 
+--- @param name string
+--- @param type Type
 function Scope:addVariable(name, type)
     if self.variables[name] then
         error("Variable " .. name .. " already defined")
@@ -53,18 +55,26 @@ function Scope:addConstant(name, type)
     self.isConstant[name] = true
 end
 
+--- @param name string
+--- @param type Type | Struct | Enum | Union
 function Scope:addNamedType(name, type)
     self.types.named[name] = type
 end
 
+--- @param name string
+--- @param struct Struct
 function Scope:addStruct(name, struct)
     self.types.struct[name] = struct
 end
 
+--- @param name string
+--- @param enum Enum
 function Scope:addEnum(name, enum)
     self.types.enum[name] = enum
 end
 
+--- @param name string
+--- @param union Union
 function Scope:addUnion(name, union)
     self.types.union[name] = union
 end
@@ -89,8 +99,8 @@ function Scope:resolveType(type)
     return nil
 end
 
-function Scope:getVariableType(name)
-    return self.variables[name] or (self.parent and self.parent:getVariableType(name))
+function Scope:getType(name)
+    return self.variables[name] or (self.parent and self.parent:getType(name))
 end
 
 function Scope:generateWithVar()

@@ -1,4 +1,5 @@
 local LuaAst = require("LuaAst")
+local Scope = require("Scope")
 
 local Ast = LuaAst.Ast
 local expression = LuaAst.expression
@@ -8,11 +9,16 @@ local Deferred = LuaAst.Deferred
 
 local block = cmb.braceBlock
 
---- @class CIdentifier: Identifier, ToC
+--- @class CIdentifier: Identifier, Expression, ToC
 local CIdentifier = literal.Identifier:extend("CIdentifier")
 
 function CIdentifier:toC(writer, scope)
     writer:pushOne(scope, self.name)
+end
+
+--- @param scope Scope
+function CIdentifier:getType(scope)
+    return scope:getType(self.name)
 end
 
 --- @class CString: String, ToC
@@ -52,7 +58,7 @@ function WithType:toC(writer, scope)
     writer:push(scope, {
         self.type,
         " ",
-        scope:generateWithVar(0)
+        scope:generateWithVar()
     })
 end
 
@@ -79,7 +85,7 @@ end
 
 --- @class Variable: Ast, ToC
 --- @field name CIdentifier
---- @field type Type
+--- @field type? Type
 --- @field value Expression
 --- Represents a variable declaration.
 local Variable = Ast:extend("Variable")
@@ -90,7 +96,7 @@ Variable.schema = {
     "name",
     CIdentifier,
     "type",
-    cmb.after(":", TypeDeferred),
+    cmb.ifAfter(":", TypeDeferred),
     "value",
     cmb.ifAfter("=", ExpressionDeferred),
 }
@@ -98,8 +104,15 @@ Variable.schema = {
 function Variable:toC(writer, scope)
     scope:addVariable(self.name.value, self.type)
 
+    local type = self.type
+    if type == nil then
+        assert(self.value, "Types cannot be inferred when a variable has no initial value.")
+        type = self.value:getType(scope)
+        assert(type, "Type cannot be inferred from expression.")
+    end
+
     writer:push(scope, {
-        self.type,
+        type,
         " ",
         self.name
     })
@@ -349,8 +362,22 @@ function If:toC(writer, scope)
     writer:newline()
 end
 
+--- @class Case: Ast, ToC
+--- @field value Expression
+--- @field body FunctionStatement[]
+local Case = Ast:extend("Case")
+
+--- @class Default: Ast, ToC
+--- @field body FunctionStatement[]
+local Default = Ast:extend("Default")
+
+--- @class Switch: Ast, ToC
+--- @field body (Case | Default)[]
+--- @field condition Expression
+local Switch = Ast:extend("Switch")
+
 --- @class RepeatUntil: Ast, ToC
---- @field body Statement
+--- @field body FunctionStatement[]
 --- @field condition Expression
 local RepeatUntil = Ast:extend("RepeatUntil")
 
@@ -375,7 +402,7 @@ function RepeatUntil:toC(writer, scope)
 end
 
 --- @class While: Ast, ToC
---- @field body Statement
+--- @field body FunctionStatement[]
 --- @field condition Expression
 local While = Ast:extend("While")
 
@@ -394,8 +421,11 @@ function While:toC(writer, scope)
         self.condition,
         ") {"
     })
-    arrayToC(writer, scope, self.body)
-    writer:pushOne(scope, "}")
+
+    local newScope = scope:new { parent = scope, canBreak = true, canContinue = true }
+
+    arrayToC(writer, newScope, self.body)
+    writer:pushOne(newScope, "}")
     writer:newline()
 end
 
@@ -426,7 +456,10 @@ ForNumeric.schema = {
 }
 
 function ForNumeric:toC(writer, scope)
-    writer:push(scope, {
+    local newScope = scope:new { parent = scope, canBreak = true, canContinue = true }
+    newScope:addVariable(self.variable.value, self.type)
+
+    writer:push(newScope, {
         "for (",
         self.type,
         " ",
@@ -441,33 +474,45 @@ function ForNumeric:toC(writer, scope)
     })
 
     if self.step then
-        writer:push(scope, {
+        writer:push(newScope, {
             self.variable,
             " += ",
             self.step
         })
     else
-        writer:push(scope, {
+        writer:push(newScope, {
             self.variable,
             "++"
         })
     end
 
-    writer:pushOne(scope, ") {")
-    arrayToC(writer, scope, self.body)
-    writer:pushOne(scope, "}")
+    writer:pushOne(newScope, ") {")
+    arrayToC(writer, newScope, self.body)
+    writer:pushOne(newScope, "}")
     writer:newline()
 end
 
+--- @class InferredParameter: Ast, ToC
+--- @field name CIdentifier
+--- @field type Type
+local InferredParameter = Ast:extend("InferredParameter")
+
+InferredParameter.schema = {
+    "name",
+    CIdentifier
+    "type",
+    cmb.ifAfter(":", TypeDeferred)
+}
+
 --- @class ForIn: Ast, ToC
---- @field variables Parameter[]
+--- @field variables InferredParameter[]
 --- @field inExpressions Expression[]
 --- @field body FunctionStatement[]
 local ForIn = Ast:extend("ForIn")
 
 ForIn.schema = {
     "variables",
-    cmb.after("for", cmb.commaSeparated(Parameter)),
+    cmb.after("for", cmb.commaSeparated(InferredParameter)),
     "inExpressions",
     cmb.after("=", cmb.commaSeparated(ExpressionDeferred)),
     "body",
@@ -475,8 +520,11 @@ ForIn.schema = {
 }
 
 function ForIn:toC(writer, scope)
+    local newScope = scope:new { parent = scope, canBreak = true, canContinue = true }
     local loopVariable = self.variables[1]
-    writer:push(scope, {
+    newScope:addVariable(loopVariable.name.value, loopVariable.type)
+
+    writer:push(newScope, {
         "for (",
         loopVariable,
         " = 0; ",
@@ -495,8 +543,21 @@ function ForIn:toC(writer, scope)
         assert(variable, "Expected there to be as many variables as expressions.")
         assert(inExpression, "Expected there to be as many expressions as variables.")
 
-        writer:push(scope, {
-            variable,
+        local type = variable.type
+        if not type then
+            type = assert(inExpression:getType(scope) --[[@as ArrayType]],
+                "Expected to be able to infer the type of the loop variable '" .. variable.name.value .. "'.")
+            assert(type.__name == "ArrayType",
+                "Expected an array type for loop variable '" ..
+                variable.name.value .. "', got " .. tostring(type) .. " instead.")
+            type = type.type
+        end
+        newScope:addVariable(variable.name.value, type)
+
+        writer:push(newScope, {
+            type,
+            " ",
+            variable.name,
             " = ",
             inExpression,
             "[",
@@ -524,9 +585,10 @@ Loop.schema = {
 }
 
 function Loop:toC(writer, scope)
-    writer:pushOne(scope, "for (;;) {")
-    arrayToC(writer, scope, self.body)
-    writer:pushOne(scope, "}")
+    local newScope = Scope:new { parent = scope, canBreak = true, canContinue = true }
+    writer:pushOne(newScope, "for (;;) {")
+    arrayToC(writer, newScope, self.body)
+    writer:pushOne(newScope, "}")
     writer:newline()
 end
 
@@ -548,7 +610,7 @@ function With:toC(writer, scope)
     writer:pushOne(scope, "do {")
     writer:newlineIndent()
 
-    local newScope = scope:new(scope, true)
+    local newScope = Scope:new { parent = scope, canBreak = true, isWithBlock = true }
 
     writer:push(newScope, {
         self.value:getType(newScope),
@@ -559,7 +621,6 @@ function With:toC(writer, scope)
     })
 
     for i, stmt in ipairs(self.body) do
-        ---@diagnostic disable-next-line: param-type-mismatch
         stmt:toC(writer, newScope)
     end
 
@@ -609,7 +670,7 @@ Function.schema = {
 }
 
 function Function:toC(writer, scope)
-    local newScope = scope:new { parent = scope }
+    local newScope = Scope:new { parent = scope }
     writer:push(newScope, {
         self.returnType or "void",
         " ",
@@ -617,7 +678,23 @@ function Function:toC(writer, scope)
         "("
     })
 
-    writer:commaSeparated(scope, self.params)
+    for i, param in ipairs(self.params) do
+        if param.__name == "WithType" then
+            if newScope.isWithBlock then
+                error("Multiple `with` parameters are not allowed.")
+            end
+            newScope.isWithBlock = true
+            newScope.withLevel = newScope.withLevel + 1
+            newScope:addVariable(newScope:getWithVar(), param.type)
+        else
+            newScope:addVariable(param.name.value, param.type)
+        end
+    end
+
+    -- Note: calls `WithType:toC` which requires the withLevel to be set
+    writer:commaSeparated(newScope, self.params)
+
+
     writer:pushOne(newScope, ") {")
     arrayToC(writer, newScope, self.body)
     writer:pushOne(newScope, "}")
@@ -661,6 +738,8 @@ Struct.schema = {
 }
 
 function Struct:toC(writer, scope)
+    scope:addStruct(self.name, self)
+
     writer:push(scope, {
         "struct ",
         self.name,
@@ -718,6 +797,8 @@ Enum.schema = {
 }
 
 function Enum:toC(writer, scope)
+    scope:addEnum(self.name, self)
+
     writer:push(scope, {
         "enum ",
         self.name,
@@ -755,6 +836,8 @@ Union.schema = {
 }
 
 function Union:toC(writer, scope)
+    scope:addUnion(self.name, self)
+
     writer:push(scope, {
         "union ",
         self.name,
@@ -767,7 +850,7 @@ function Union:toC(writer, scope)
 end
 
 --- @class TypeValue: Ast, ToC
---- @field name string
+--- @field name CIdentifier
 --- @field value Type
 local TypeValue = Ast:extend("TypeValue")
 
@@ -799,7 +882,7 @@ function TypeDefinition:toC(writer, scope)
 
     local typeValue = self.value
     local typeName = typeValue.__name
-    if typeName == "typeValue" then
+    if typeName == "TypeValue" then
         writer:push(scope, {
             typeValue.value,
             " ",
@@ -845,6 +928,9 @@ function TypeDefinition:toC(writer, scope)
     else
         error("Expected valid typedef type, got " .. typeName .. ".")
     end
+
+    scope:addNamedType(typeValue.name.value, typeValue.value)
+
     writer:newline()
 end
 
@@ -1010,7 +1096,7 @@ function ArrayType:toC(writer, scope)
     })
 end
 
---- @alias Type UnsignedType | SignedType | StructType | EnumType | UnionType | PointerType | FunctionType | CIdentifier
+--- @alias Type UnsignedType | SignedType | StructType | EnumType | UnionType | PointerType | ArrayType | FunctionType | CIdentifier
 local Type = cmb.either {
     UnsignedType,
     SignedType,
@@ -1023,7 +1109,7 @@ local Type = cmb.either {
     CIdentifier,
 }
 
----@diagnostic disable-next-line: undefined-field
+---@diagnostic disable-next-line: undefined-field, param-type-mismatch
 TypeDeferred:define(Type)
 
 --- @class Field: Ast, ToC
@@ -1246,7 +1332,10 @@ end
 function Member:getType(scope)
     local expressionType = self.expression:getType(scope)
     assert(expressionType.__name == "Struct", "Member expression must be a struct")
-    return expressionType:getFieldType(self.member)
+    local structInfo = scope:resolveType(expressionType)
+    assert(structInfo, "Struct type not found")
+    assert(structInfo.__name ~= "Enum", "Expected operand to be a Struct or Union when using binary . operator")
+    return structInfo:getFieldType(self.member)
 end
 
 --- @class DerefMember: Ast, ToC
@@ -1333,9 +1422,10 @@ end
 --- @return Type
 function PrefixExpression:getType(scope)
     if self.operator == "." then
-        local innerType = scope:getVariableType(scope:getWithVar()) --[[@as Struct]]
-        assert(innerType.__name == "Struct", "Expected operand to be a Struct when using . operator")
-        return assert(innerType:getFieldType(self.operand))
+        local innerType = scope:getType(scope:getWithVar())
+        local structInfo = assert(scope:resolveType(innerType), "Expected operand to be a Struct when using . operator") --[[@as Struct]]
+        assert(structInfo.__name ~= "Enum", "Expected operand to be a Struct or Union when using unary . operator")
+        return assert(structInfo:getFieldType(self.operand))
     elseif self.operator == "*" then
         local innerType = self.operand:getType(scope)
         assert(innerType.__name == "PointerType", "Expected operand to be a PointerType when using * operator")
