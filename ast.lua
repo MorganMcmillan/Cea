@@ -35,6 +35,10 @@ function CNumber:toC(writer, scope)
     writer:pushOne(scope, tostring(self.value))
 end
 
+function CNumber:getType(scope)
+    return CIdentifier:new("int")
+end
+
 local TypeDeferred = Deferred:create() --[[@as Type]]
 
 local ExpressionDeferred = Deferred:create() --[[@as Expression]]
@@ -147,7 +151,7 @@ Const.schema = {
 
 --- @param writer Writer
 function Const:toC(writer, scope)
-    scope:addConstant(self.name.value, self.type)
+    scope:addVariable(self.name.value, self.type)
     writer:push(scope, {
         "const ",
         self.type,
@@ -367,14 +371,57 @@ end
 --- @field body FunctionStatement[]
 local Case = Ast:extend("Case")
 
+Case.starter = "case"
+
+Case.schema = {
+    "value",
+    ExpressionDeferred
+    "body",
+    block(StatementDeferred),
+}
+
+function Case:toC(writer, scope)
+    scope = Scope:new { parent = scope }
+    writer:push(scope, { "case ", self.value, ":" })
+    writer:newlineIndent()
+    writer:push(scope, self.body)
+    writer:pushOne(scope, "break;")
+    writer:newlineDedent()
+end
+
 --- @class Default: Ast, ToC
 --- @field body FunctionStatement[]
 local Default = Ast:extend("Default")
+
+Default.starter = "default"
+
+Default.schema = {
+    "body",
+    block(StatementDeferred),
+}
+
+function Default:toC(writer, scope)
+    scope = Scope:new { parent = scope }
+    writer:push(scope, { "default:" })
+    writer:newlineIndent()
+    writer:push(scope, self.body)
+    writer:pushOne(scope, "break;")
+    writer:newlineDedent()
+end
 
 --- @class Switch: Ast, ToC
 --- @field body (Case | Default)[]
 --- @field condition Expression
 local Switch = Ast:extend("Switch")
+
+Switch.starter = "switch"
+
+Switch.schema = {
+    "condition",
+    ExpressionDeferred,
+    "body",
+    block(cmb.either { Case, Default }),
+}
 
 --- @class RepeatUntil: Ast, ToC
 --- @field body FunctionStatement[]
@@ -1042,6 +1089,10 @@ function PointerType:toC(writer, scope)
         self.type,
         "*"
     })
+end
+
+function CString:getType(scope)
+    return PointerType:new(CIdentifier:new("char"))
 end
 
 --- @class FunctionType: Ast, ToC

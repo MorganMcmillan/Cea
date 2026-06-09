@@ -7,7 +7,6 @@
 --- @class Scope: class
 --- @field parent? Scope the parent scope
 --- @field variables table<string, Type> a mapping of variables to their types
---- @field isConstant Set<string> the set of constant variables
 --- @field withLevel integer the level of nesting within `with` blocks
 --- @field canBreak boolean whether the scope can break from a loop
 --- @field canContinue boolean whether the scope can continue from a loop
@@ -25,7 +24,6 @@ local Scope = require("class"):extend("Scope")
 --- @param options ScopeOptions the options for the scope
 function Scope:init(options)
     self.variables = {}
-    self.isConstant = {}
     self.parent = options.parent
     self.canBreak = options.canBreak
     self.canContinue = options.canContinue
@@ -45,14 +43,6 @@ function Scope:addVariable(name, type)
         error("Variable " .. name .. " already defined")
     end
     self.variables[name] = type
-end
-
-function Scope:addConstant(name, type)
-    if self.variables[name] then
-        error("Variable " .. name .. " already defined")
-    end
-    self.variables[name] = type
-    self.isConstant[name] = true
 end
 
 --- @param name string
