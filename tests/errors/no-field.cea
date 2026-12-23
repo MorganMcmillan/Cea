@@ -1,0 +1,8 @@
+# error: 8:5: error: 'P' has no field 'z'
+type struct P
+    x: int
+
+fn main()
+    let
+        p: P
+    p.z = 1

@@ -1,0 +1,3 @@
+# error: 2:1: error: Unknown type 'Vector'
+fn f(v: Vector)
+    f v

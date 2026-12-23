@@ -1,0 +1,36 @@
+# Steps 6 and 7: C headers and several files
+include <stdio.h>
+include <stdarg.h>
+include <string.h>
+include <ctype.h>
+include "modules/helper.h"
+include "modules/vec.cea"
+
+# `secret` is private to vec.cea, so this is a different one
+let secret = 1
+
+fn main()
+    let
+        v = make 1, -2
+        table: int[SCALE]
+        axis = Y_AXIS
+    v\scale()
+    v\show()
+    printf "%d %d %d %d\n", created, peek(), secret, axis
+    table[SCALE - 1] = scaled 4
+    printf "%d\n", table[2]
+
+    let
+        pair = Pair {first = 1, second = negate 5}
+        b: struct box = {number = 7, type = 1, handler = negate}
+        total: int = TWICE pair.second
+        greeting = GREETING
+        big = BIG
+        mask = MASK
+        upper = toupper 'a'
+        m = ON
+        flipped = b.handler 3
+    printf "%d %d %d %s %ld %d %c %d %d\n", pair.second, b.number, total, greeting, big, mask, upper, m, flipped
+    let text: char[8] = "abc"
+    let n = strlen text
+    printf "%zu\n", n

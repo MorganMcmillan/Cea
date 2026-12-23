@@ -1,0 +1,102 @@
+# Step 4: inferred types and blocks used as values
+include <stdio.h>
+include <string.h>
+include <stdlib.h>
+include <limits.h>
+include <stdint.h>
+
+let answer = 42
+let greeting = "hi"
+
+fn square(x: int) = x * x
+fn half(x: double) = x / 2
+fn viaForward(x: int) = later(x) + 1
+fn later(x: int) = square x
+fn shout(s: *char) = puts s
+
+fn pick(n: int) = if n > 0
+    "positive"
+else
+    "negative"
+
+fn name(n: int): *const char = switch n
+    case 1, 2
+        "small"
+    default
+        "big"
+
+fn main()
+    let
+        i = 7
+        f = 1.5
+        c = 'x'
+        s = "text"
+        big = 3000000000
+        u = 5u
+        sum = i + f
+        mixed = u + 1
+        flag = i > 3 and f < 2
+        length = strlen s
+        twice = length * 2
+        found = strchr s, 'x'
+        heap = malloc sizeof(int) * 3
+        nothing = NULL
+        limit = INT_MAX
+        small: uint8_t = 250
+        promoted = small + small
+        xs = [1, 2, 3]
+        grid = [[1, 2], [3, 4]]
+        second = &xs[1]
+        fnp = square
+        size = sizeof xs / sizeof xs[0]
+    printf "%d %.1f %c %s %lld %u\n", i, f, c, s, big, u
+    printf "%.1f %u %d\n", sum, mixed, flag
+    printf "%zu %zu %s\n", length, twice, found
+    printf "%d %d %d\n", nothing == NULL, limit == INT_MAX, promoted
+    printf "%d %d %d %zu\n", *second, grid[1][0], fnp(4), size
+    printf "%d %.2f %d %d\n", square(3), half(3), viaForward(2), shout("x") >= 0
+    printf "%s %s %s %s\n", pick(1), pick(-1), name(2), name(9)
+    printf "%s %d\n", greeting, answer
+    free heap
+
+    # blocks as values
+    let a = if i > 3
+        10
+    elseif i > 1
+        5
+    else
+        0
+    let b = do
+        let t = a * 2
+        t + 1
+    let kind: *const char = switch a
+        case 10
+            "ten"
+        default
+            "other"
+    printf "%d %d %s\n", a, b, kind
+
+    let total = 1 + do
+        a + b
+    puts if total > 30
+        "high"
+    else
+        "low"
+    printf "%d\n", total
+
+    a = if b > 0
+        b
+    else
+        0
+
+    # a block on the right of `and` only runs if the left side is true
+    let skipped = a < 0 and do
+        puts "never"
+        true
+    let ran = a > 0 and do
+        puts "once"
+        true
+    let chosen = a > 0 ? 1 : do
+        puts "never either"
+        2
+    printf "%d %d %d %d\n", a, skipped, ran, chosen

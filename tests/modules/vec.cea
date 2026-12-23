@@ -1,0 +1,27 @@
+include <stdio.h>
+include "lib/math.cea"
+
+pub type enum Axis
+    X_AXIS
+    Y_AXIS
+
+pub type struct Vec
+    x: int
+    y: int
+
+    fn show()
+        printf "(%d, %d)\n", @x, @y
+
+    fn scale()
+        @x = scaled @x
+        @y = scaled @y
+
+pub let created: int = 0
+
+let secret = 41
+
+pub fn make(x: int, y: int): Vec
+    created++
+    {x = x, y = y}
+
+pub fn peek() = secret + 1

@@ -1,0 +1,6 @@
+# error: 6: error: 
+fn f(x: int) = x
+
+fn main()
+
+    f "a"

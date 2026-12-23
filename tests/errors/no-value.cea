@@ -1,0 +1,3 @@
+# error: 3:5: error: A block used as a value must end with a value
+fn f(): int
+    let x: int

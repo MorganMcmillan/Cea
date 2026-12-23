@@ -1,0 +1,4 @@
+# error: 4:5: error: int has no methods
+fn main()
+    let x: int = 1
+    x\y()

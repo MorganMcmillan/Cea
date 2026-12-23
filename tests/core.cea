@@ -1,0 +1,99 @@
+# Everything in the core: functions, declarations, if and calls
+include <stdio.h>
+include <time.h>
+
+###
+A block comment.
+###
+type i32 = int
+type Op = fn(i32, i32): i32
+
+const LIMIT: i32 = 10
+let counter: i32 = 0
+
+fn main(argc: i32, argv: **char): i32
+    print_calls()
+    print_operators 7
+    print_pointers()
+    if argc > 1 and argv[1] != argv[0]
+        puts argv[1]
+    0
+
+fn add(a: i32, b: i32): i32 = a + b
+fn twice(x: i32): i32 = add x, x
+fn neg(x: i32): i32 = -x
+
+fn show(n: i32)
+    printf "%d\n", n
+
+fn sign(n: i32): *const char
+    if n < 0
+        "negative"
+    elseif n == 0
+        "zero"
+    else
+        "positive"
+
+fn tick()
+    if counter >= 2
+        return
+    counter += 1
+
+fn print_calls()
+    let
+        a: i32 = 10
+        b: i32 = 3
+    show add a, b          # add(a, b)
+    show twice twice b   # nested
+    show neg -1            # an argument that starts with a minus
+    show a - 1             # subtraction
+    show(add(a,
+             b))
+    show add (a), b
+    show (a :> add(1) :> twice())
+    show (a :>> add(1))
+    tick()
+    tick()
+    tick()
+    show counter
+    puts sign -5
+    puts sign 0
+    puts sign LIMIT
+
+fn print_operators(x: i32)
+    let y: i32 = x
+    y <<= 2
+    y++
+    show y
+    show(- -y)
+    show (x & 3) ^ (5 | 8)
+    printf "%.2f\n", x as double / 2.0
+    let yes: bool = not false
+    if (yes or x == 0)
+        printf "%c %s\n", 'c', "a \"quoted\" # not a comment"
+    show 0x1F
+
+fn print_pointers()
+    let
+        x: i32 = 1
+        p: *i32 = &x
+        xs: i32[3]
+        ptrs: *i32[2]
+        whole: *(i32[3]) = &xs
+        op: Op = add
+        ops: (fn(i32, i32): i32)[2]
+        clock: struct tm
+        stamp: *struct tm = &clock
+        big: unsigned long = 4000000000u
+    *p = 41
+    ptrs[1] = p
+    xs[0] = *ptrs[1] + 1
+    ops[1] = add
+    clock.tm_year = 5
+    stamp->tm_year += 1
+    show xs[0]
+    show (*whole)[0]
+    show op 2, 3
+    show ops[1](4, 5)
+    show clock.tm_year
+    printf "%lu\n", big

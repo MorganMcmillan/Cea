@@ -1,0 +1,4 @@
+# error: 3:11: error: Expected ')', got the end of the file
+fn main()
+    f(1, 2
+

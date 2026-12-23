@@ -1,0 +1,95 @@
+# Step 5: loops and switch
+include <stdio.h>
+
+const
+    SIZE = 4
+    LAST = SIZE - 1
+
+let table: int[SIZE]
+
+fn find(needle: int): int
+    for i = 0, SIZE
+        if table[i] == needle
+            return i
+    -1
+
+fn forever(): int
+    let n = 0
+    loop
+        n++
+        if n == 3
+            return n
+
+fn count(): int
+    static calls: int = 0
+    calls++
+    calls
+
+fn main()
+    for i = 0, SIZE
+        table[i] = i * 10
+    for x in table
+        printf "%d ", x
+    for i, x in table
+        printf "%d:%d ", i, x
+    puts ""
+
+    for i = 10, 0, -3
+        printf "%d ", i
+    for i = 0, 10, 4
+        printf "%d ", i
+    for i = 3, 0, -1
+        printf "%d ", i
+    puts ""
+
+    let n = 0
+    while n < 10
+        n++
+        if n % 2 == 0
+            continue
+        if n > 7
+            break
+        printf "%d ", n
+    repeat
+        n--
+    until n <= 3
+    printf "| %d\n", n
+
+    let running = true
+    let steps = 0
+    while running
+        switch steps
+            case 0, 1
+                steps++
+                continue
+            case LAST
+                break    # leaves the loop, not just the switch
+            default
+                printf "step %d\n", steps
+        steps++
+    printf "stopped at %d\n", steps
+
+    let grid = [[1, 2], [3, 4]]
+    for row in grid
+        for cell in row
+            printf "%d", cell
+    puts ""
+
+    let j = 0
+    do
+        let j = 99
+        printf "%d " , j
+    printf "%d %d %d\n", j, find(20), find 7
+    count()
+    count()
+    printf "%d %d\n", forever(), count()
+    const local = 2
+    let small: char[local] = [1, 2]
+    printf "%d\n", small[0] + small[1]
+
+    let shadow = 1
+    if shadow > 0
+        let shadow = do
+            let shadow = 40
+            shadow + 2
+        printf "%d\n", shadow

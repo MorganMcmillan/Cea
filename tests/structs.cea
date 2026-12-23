@@ -1,0 +1,117 @@
+# Step 5: structs, methods, `with`, unions, enums
+include <stdio.h>
+include <time.h>
+include <math.h>
+
+type f32 = float
+
+type struct Vec2
+    x: f32
+    y: f32
+
+    fn lengthSquared(): f32
+        @x * @x + @y * @y
+
+    fn length() = sqrtf @lengthSquared()
+
+    fn scale(by: f32)
+        @x *= by
+        @y *= by
+
+    fn copy() = *@
+
+    fn printIt()
+        print_vec @
+
+type struct Node
+    value: int
+    next: *Node
+
+    fn sum(): int
+        if @next == NULL
+            @value
+        else
+            @value + @next\sum()
+
+type struct Player
+    hp: int
+    position: Vec2
+    type: int
+
+type union Number
+    i: int
+    f: f32
+
+type enum Color
+    RED
+    GREEN = 5
+    BLUE
+
+fn print_vec(v: *Vec2)
+    printf "(%.0f, %.0f)\n", v->x, v->y
+
+fn reset(with *Vec2)
+    .x = 0
+    .y = 0
+
+fn moved(with v: Vec2, dx: f32): Vec2
+    .x += dx
+    v
+
+fn damage(with p: *Player, amount: int)
+    .hp -= amount
+    print_vec &p->position
+
+fn origin(): Vec2 = Vec2 {x = 0, y = 0}
+
+fn add(a: Vec2, b: Vec2): Vec2
+    {x = a.x + b.x, y = a.y + b.y}
+
+fn total(v: Vec2): f32 = v.x + v.y
+
+fn main()
+    let
+        v = Vec2 {x = 3, y = 4}
+        p = &v
+        w: Vec2 = {x = 1}
+        player = Player {hp = 10, position = {x = 1, y = 2}, type = 3}
+        players = [player, player]
+    printf "%.0f %.0f\n", v\lengthSquared(), p\length()
+    v\scale 2
+    v\printIt()
+    p\copy()\printIt()
+    print_vec &w
+    reset &w
+    print_vec &w
+    let m = moved w, 5
+    printf "%.0f %.0f\n", m.x, w.x
+
+    with player
+        .hp -= 1
+        .position.x = 7
+    with players[1]
+        .hp = 100
+    damage &player, 2
+    printf "%d %d %d %d\n", player.hp, players[0].hp, players[1].hp, player.type
+
+    # `with` as a value, on a temporary
+    let area = with add v, {x = 1, y = 1}
+        .x * .y
+    printf "%.0f %.0f\n", area, total add(v, origin())
+
+    let
+        tail = Node {value = 2, next = NULL}
+        head = Node {value = 1, next = &tail}
+    printf "%d\n", head\sum()
+
+    let
+        n: Number
+        color = BLUE
+        bytes = sizeof(Vec2)
+        more = sizeof v
+    n.f = 1.5
+    printf "%.1f %d %d\n", n.f, color, bytes == more
+
+    let clock: struct tm = {tm_year = 70, tm_mday = 1}
+    with clock
+        printf "%d %d\n", .tm_year + 1900, .tm_mday

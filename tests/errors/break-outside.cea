@@ -1,0 +1,3 @@
+# error: 3:5: error: 'break' only works inside a loop
+fn main()
+    break

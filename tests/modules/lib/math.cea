@@ -1,0 +1,5 @@
+include <stdlib.h>
+
+pub const SCALE = 3
+
+pub fn scaled(x: int) = abs x * SCALE

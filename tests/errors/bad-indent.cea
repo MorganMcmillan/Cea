@@ -1,0 +1,4 @@
+# error: 4:3: error: Indentation does not match
+fn main()
+    f()
+  g()

@@ -1,0 +1,4 @@
+# error: 3:5: error: A loop doesn't produce a value
+fn f(): int
+    while true
+        return 1

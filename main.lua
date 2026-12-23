@@ -1,99 +1,43 @@
-package.path = "./LuaAst/?.lua;" .. package.path
+local here = (arg[0]:match("^(.*)/") or ".") .. "/"
+package.path = here .. "?.lua;" .. here .. "LuaAst/?.lua;" .. package.path
 
-local LuaAst = require("LuaAst")
-local ast = require("ast")
-local pprint = require("pprint")
+local compile = require("project")
+local ParseError = require("ParseError")
 
-local charCombinators = LuaAst.charCombinators
+local usage = "usage: cea file.cea [-o file.c] [-I headerDirectory]..."
 
-local function readFile(path)
-    local file = io.open(path, "r")
-    if not file then return nil end
-    local content = file:read("*a")
-    file:close()
-    return content
+local function die(message)
+    io.stderr:write(message, "\n")
+    os.exit(1)
 end
 
-local tokens = {
-    -- operators
-    "+",
-    "+=",
-    "++",
-    "-",
-    "-=",
-    "--",
-    "*",
-    "*=",
-    "/",
-    "/=",
-    "%",
-    "%=",
-    "|",
-    "|=",
-    "&",
-    "&=",
-    "^",
-    "^=",
-    "~", -- unary bitwise not
-    "<",
-    ">",
-    "=",
-    "==",
-    "!=",
-    "<=",
-    ">=",
-    ":",
-    "?",
-    ":>",
-    ":>>",
-    -- keywords
-    -- expression keywords
-    "as",
-    "and",
-    "or",
-    "not",
-    "do",
-    "if",
-    "else",
-    "elseif",
-    "switch",
-    "case",
-    "default",
-    "for",
-    "in",
-    "while",
-    "loop",
-    "with",
-    "return",
-    "break",
-    "continue",
-    "true",
-    "false",
-    -- C type keywords
-    "unsigned",
-    "signed",
-    -- statement keywords
-    "pub",
-    "fn",
-    "type",
-    "struct",
-    "enum",
-    "union",
-    "let",
-    "const",
-    "static",
-    -- misc punctuation
-    "(",
-    ")",
-    "[",
-    "]",
-    "{",
-    "}",
-    ".",
-    ",",
-    "->",
-    ["'"] = charCombinators.singleCharString("'"),
-    ["\""] = charCombinators.string("\""),
-}
+local input, output
+local dirs = {}
+local i = 1
+while i <= #arg do
+    local argument = arg[i]
+    if argument == "-o" then
+        output, i = arg[i + 1], i + 1
+    elseif argument == "-I" then
+        dirs[#dirs + 1], i = arg[i + 1], i + 1
+    elseif argument:match("^%-I.") then
+        dirs[#dirs + 1] = argument:sub(3)
+    elseif argument:match("^%-") or input then
+        die(usage)
+    else
+        input = argument
+    end
+    i = i + 1
+end
+if not input or not input:match("%.cea$") then die(usage) end
+output = output or input:gsub("%.cea$", ".c")
+if not output:match("%.c$") then die("cea: the output must end in .c") end
 
-pprint(LuaAst.parse(assert(readFile("test.cea")), tokens, ast.TopLevel))
+local ok, result = pcall(compile, input, output, dirs)
+if not ok then
+    if ParseError.is(result) then
+        die((result.file or input) .. ":" .. result.line .. ":" .. result.col .. ": error: " .. result.message)
+    end
+    die("cea: " .. tostring(result))
+end
+if result then die(result) end

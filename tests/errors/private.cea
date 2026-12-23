@@ -1,0 +1,3 @@
+# error: 3:5: error: A 'pub' item uses 'P', which isn't 'pub'
+type P = int
+pub fn f(p: P): P = p

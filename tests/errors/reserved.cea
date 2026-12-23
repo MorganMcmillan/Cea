@@ -1,0 +1,2 @@
+# error: 2:4: error: 'double' is a reserved word in C
+fn double(x: int): int = x

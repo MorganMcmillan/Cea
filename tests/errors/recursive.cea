@@ -1,0 +1,2 @@
+# error: 2:1: error: 'f' is recursive, so needs a return type
+fn f(x: int) = f x

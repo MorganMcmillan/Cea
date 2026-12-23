@@ -1,0 +1,6 @@
+# error: 6:9: error: Cannot infer the type of 'c'
+include <assert.h>
+
+fn main()
+    let
+        c = assert 1

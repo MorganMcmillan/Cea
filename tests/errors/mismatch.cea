@@ -1,0 +1,6 @@
+# error: 3:13: error: Cannot infer the type of 'x'. The branches give 'char *' and 'int'
+fn main()
+    let x = if true
+        "a"
+    else
+        3

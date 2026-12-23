@@ -1,0 +1,4 @@
+# error: 3:13: error: An 'if' used as a value needs an 'else'
+fn main()
+    let x = if 1
+        2

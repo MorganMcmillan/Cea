@@ -1,0 +1,4 @@
+# error: 4:9: error: 'x' is already declared
+fn main()
+    let x: int
+    let x: int
